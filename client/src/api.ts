@@ -1,12 +1,12 @@
 import {
   CreateSocialInput,
   Payment,
-  PublicSocialInfo,
   SocialSummary,
   UpdateSocialInput,
 } from './types';
 
-export const API_BASE = import.meta.env.VITE_API_URL || '';
+// The ybc Worker's dashboard API. In dev, Vite proxies /api to it (see vite.config.ts).
+export const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 const TOKEN_KEY = 'auth_token';
 
@@ -38,15 +38,14 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
   });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    if (text) {
-      try {
-        const parsed = JSON.parse(text) as { error?: string };
-        if (parsed.error) throw new Error(parsed.error);
-      } catch (e) {
-        if (e instanceof Error && e.message && !text.startsWith('{')) throw e;
-      }
+    let message = text || `HTTP ${res.status}`;
+    try {
+      const parsed = JSON.parse(text) as { error?: string };
+      if (parsed.error) message = parsed.error;
+    } catch {
+      // not JSON: use the raw text
     }
-    throw new Error(text || `HTTP ${res.status}`);
+    throw new Error(message);
   }
   return res.json();
 }
@@ -67,10 +66,6 @@ export function logout(): Promise<{ loggedOut: boolean }> {
 
 export function listSocials(): Promise<SocialSummary[]> {
   return fetchJson<SocialSummary[]>('/socials');
-}
-
-export function getPublicSocial(socialId: string): Promise<PublicSocialInfo> {
-  return fetchJson<PublicSocialInfo>(`/socials/${socialId}/public`);
 }
 
 export function createSocial(payload: CreateSocialInput): Promise<SocialSummary> {
@@ -95,16 +90,6 @@ export function addPayments(
   );
 }
 
-export function selfRegisterForSocial(
-  socialId: string,
-  name: string
-): Promise<{ payment: Payment; social: PublicSocialInfo }> {
-  return fetchJson<{ payment: Payment; social: PublicSocialInfo }>(
-    `/socials/${socialId}/register`,
-    { method: 'POST', body: JSON.stringify({ name }) }
-  );
-}
-
 export function updatePayment(
   paymentId: string,
   payload: { paid?: boolean; amount?: number; participantName?: string }
@@ -114,14 +99,4 @@ export function updatePayment(
 
 export function deletePayment(paymentId: string): Promise<{ deleted: boolean }> {
   return fetchJson<{ deleted: boolean }>(`/payments/${paymentId}`, { method: 'DELETE' });
-}
-
-export function deletePaymentFromSocial(
-  socialId: string,
-  paymentId: string
-): Promise<{ deleted: boolean; social: PublicSocialInfo }> {
-  return fetchJson<{ deleted: boolean; social: PublicSocialInfo }>(
-    `/socials/${socialId}/payments/${paymentId}`,
-    { method: 'DELETE' }
-  );
 }

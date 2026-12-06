@@ -15,6 +15,8 @@ export interface SocialSummary {
   name: string;
   date: string;
   note?: string;
+  /** Booking link players use to sign up and pay (served by the ybc Worker). */
+  signupUrl?: string;
   participants: number;
   courtCostPerHour: number;
   tubesCostPerSession: number;
@@ -51,14 +53,4 @@ export interface UpdateSocialInput {
   pricingMode?: PricingMode;
   fixedPrice?: number;
   syncUnpaidAmounts?: boolean;
-}
-
-export interface PublicSocialInfo {
-  id: string;
-  name: string;
-  date: string;
-  note?: string;
-  durationHours: number;
-  participants: number;
-  attendees: Array<{ id: string; name: string; paid: boolean }>;
 }

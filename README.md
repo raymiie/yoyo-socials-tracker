@@ -5,8 +5,8 @@ A full‑stack application to track people who owe money for badminton socials, 
 ## Tech stack
 
 - **Front‑end**: React (TypeScript) + Vite
-- **Back‑end**: Node.js (TypeScript) + Fastify
-- **Storage**: JSON files on disk (local dev) / S3 bucket (deployed)
+- **Back‑end**: the ybc-socials Cloudflare Worker's JSON API (`/api`)
+- **Storage**: Cloudflare D1, shared with the ybc-socials player sign-up and payments app
 
 ## Prerequisites
 
@@ -50,42 +50,31 @@ aws sts get-caller-identity
 
 ## Local development
 
-### 1. Install dependencies
+The client now uses the **ybc-socials** Cloudflare Worker as its backend (its JSON API at `/api`, backed by D1). The Fastify server in `server/` is no longer used by the client and is kept only until the AWS stack is retired.
+
+### 1. Run the ybc-socials Worker (port 8787)
+
+In a checkout of ybc-socials, set `HOST_USERNAME` and `HOST_PASSWORD` in `.dev.vars` (this is the dashboard login), then:
 
 ```bash
-# Server
-cd server && npm install
-
-# Client
-cd ../client && npm install
+npm install
+npm run db:migrate:local
+npm run dev
 ```
 
-### 2. Start the servers
-
-Open two terminals:
+### 2. Run the client (port 5173)
 
 ```bash
-# Terminal 1 — Backend (port 4000)
-cd server && npm run dev
-
-# Terminal 2 — Frontend (port 5173)
-cd client && npm run dev
+cd client && npm install && npm run dev
 ```
 
-The API is available at `http://localhost:4000` and the frontend at `http://localhost:5173`.
+Vite proxies `/api` to `http://localhost:8787`, so no extra configuration is needed. Open `http://localhost:5173` and sign in with the `HOST_USERNAME` / `HOST_PASSWORD` from step 1.
 
-Data is stored as JSON files in the `data/` directory:
-- `socials.json` — list of all socials
-- `{socialId}.json` — payments for each individual social
+### Pointing at a deployed Worker
 
-### 3. Environment variables (optional)
+Build with `VITE_API_URL` set to the Worker's API, e.g. `VITE_API_URL=https://<worker>.workers.dev/api npm run build`, and add the dashboard's address to the Worker's `API_ORIGINS`.
 
-| Variable        | Default | Description                          |
-|-----------------|---------|--------------------------------------|
-| `PORT`          | `4000`  | Server listen port                   |
-| `USE_S3`        | `false` | Set to `true` to use S3 instead of disk |
-| `S3_BUCKET_NAME`| —       | S3 bucket name (required if `USE_S3=true`) |
-| `AWS_REGION`    | `ap-southeast-2` | AWS region for S3           |
+Players sign up and pay through each social's **Sign-up link** (the Worker's `/b/<token>` page); the dashboard's old self-register page has been removed.
 
 ## Terraform / AWS deployment
 
@@ -141,16 +130,18 @@ terraform destroy -var="environment=dev"
 
 ## API reference
 
+Served by the ybc-socials Worker under `/api`. Everything except login and logout needs `Authorization: Bearer <token>`.
+
 | Method   | Path                        | Description                  |
 |----------|-----------------------------|------------------------------|
+| `POST`   | `/auth/login`               | Get a token (`{ username, password }`) |
+| `POST`   | `/auth/logout`              | No-op; the client forgets its token |
 | `GET`    | `/socials`                  | List all socials             |
 | `GET`    | `/socials/:id`              | Get social details           |
-| `GET`    | `/socials/:id/public`       | Public registration page data|
 | `POST`   | `/socials`                  | Create a new social          |
 | `PATCH`  | `/socials/:id`              | Update a social              |
-| `DELETE` | `/socials/:id`              | Delete a social              |
+| `DELETE` | `/socials/:id`              | Cancel a social              |
 | `POST`   | `/socials/:id/payments`     | Add attendees                |
-| `POST`   | `/socials/:id/register`     | Self-register                |
 | `GET`    | `/payments`                 | List payments (filterable)   |
-| `PATCH`  | `/payments/:id`             | Update payment (mark paid, etc.) |
-| `DELETE` | `/payments/:id`             | Remove a payment             |
+| `PATCH`  | `/payments/:id`             | Mark paid/unpaid, rename     |
+| `DELETE` | `/payments/:id`             | Remove an attendee           |

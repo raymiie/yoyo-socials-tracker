@@ -6,28 +6,14 @@ import DebtPage from './components/DebtPage';
 import ErrorBoundary from './components/ErrorBoundary';
 import LoginPage from './components/LoginPage';
 import OwedSummary from './components/OwedSummary';
-import SelfRegisterPage from './components/SelfRegisterPage';
 import SocialForm from './components/SocialForm';
 import SocialList from './components/SocialList';
 import { useDashboard } from './hooks/useSocials';
 
-type Route = 'dashboard' | 'debt' | 'register' | 'login';
-
-function parseRegisterRoute(pathname: string): { isRegisterRoute: boolean; socialId: string | null } {
-  if (pathname === '/register' || pathname === '/register/') {
-    return { isRegisterRoute: true, socialId: null };
-  }
-  const match = pathname.match(/^\/register\/([^/]+)\/?$/);
-  if (match) {
-    return { isRegisterRoute: true, socialId: decodeURIComponent(match[1]) };
-  }
-  return { isRegisterRoute: false, socialId: null };
-}
+type Route = 'dashboard' | 'debt' | 'login';
 
 function parseRoute(pathname: string): Route {
   if (pathname === '/debt' || pathname === '/debt/') return 'debt';
-  const { isRegisterRoute } = parseRegisterRoute(pathname);
-  if (isRegisterRoute) return 'register';
   return 'dashboard';
 }
 
@@ -39,7 +25,6 @@ const queryClient = new QueryClient({
 
 const App: React.FC = () => {
   const [currentRoute, setCurrentRoute] = useState<Route>(parseRoute(window.location.pathname));
-  const { socialId } = parseRegisterRoute(window.location.pathname);
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
 
   const dashboard = useDashboard();
@@ -52,8 +37,7 @@ const App: React.FC = () => {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Clear stale token on mount — if the server was restarted, in-memory tokens
-  // are wiped but the browser still has the old token, causing 401 errors.
+  // Clear a stale token: it has expired, or the server's signing key changed.
   useEffect(() => {
     if (!isAuthenticated) return;
     if (!dashboard.socialsQuery.isError) return;
@@ -62,6 +46,7 @@ const App: React.FC = () => {
       err instanceof Error &&
       (err.message.includes('401') ||
         err.message.toLowerCase().includes('unauthori') ||
+        err.message.toLowerCase().includes('authentication required') ||
         err.message.toLowerCase().includes('invalid token'));
     if (!isAuthError) return;
 
@@ -94,10 +79,6 @@ const App: React.FC = () => {
     window.history.pushState({}, '', path);
     setCurrentRoute(route);
   }, []);
-
-  if (currentRoute === 'register') {
-    return <SelfRegisterPage socialId={socialId} />;
-  }
 
   if (!isAuthenticated) {
     return <LoginPage onLogin={handleLogin} />;

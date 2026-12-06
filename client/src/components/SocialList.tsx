@@ -33,15 +33,16 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
   const [busy, setBusy] = useState(false);
   const [panelError, setPanelError] = useState<string | null>(null);
 
-  const registrationUrl = `${window.location.origin}/register/${social.id}`;
+  const signupUrl = social.signupUrl;
 
   const handleCopyLink = async () => {
+    if (!signupUrl) return;
     try {
-      await navigator.clipboard.writeText(registrationUrl);
+      await navigator.clipboard.writeText(signupUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setPanelError(`Copy failed — share this URL: ${registrationUrl}`);
+      setPanelError(`Copy failed — share this URL: ${signupUrl}`);
     }
   };
 
@@ -159,16 +160,20 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
         )}
       </div>
 
-      <div className="share-link-bar">
-        <strong>Self-register link:</strong>
-        <span className="share-link-url" title={registrationUrl}>
-          {registrationUrl}
-        </span>
-        <button type="button" onClick={handleCopyLink}>
-          {copied ? 'Copied!' : 'Copy Link'}
-        </button>
-        <a href={`/register/${social.id}`}>Open</a>
-      </div>
+      {signupUrl ? (
+        <div className="share-link-bar">
+          <strong>Sign-up link:</strong>
+          <span className="share-link-url" title={signupUrl}>
+            {signupUrl}
+          </span>
+          <button type="button" onClick={handleCopyLink}>
+            {copied ? 'Copied!' : 'Copy Link'}
+          </button>
+          <a href={signupUrl} target="_blank" rel="noreferrer">
+            Open
+          </a>
+        </div>
+      ) : null}
 
       <div className="pricing-bar">
         <strong>Pricing:</strong>
@@ -235,7 +240,7 @@ const SocialDetailPanel: React.FC<SocialDetailPanelProps> = ({
 
         {social.payments.length === 0 ? (
           <p className="social-meta" style={{ margin: 0 }}>
-            No attendees added yet. Enter a name above or share the self-register link.
+            No attendees added yet. Enter a name above or share the sign-up link.
           </p>
         ) : (
           <ul className="payment-list">
