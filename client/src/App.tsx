@@ -8,7 +8,7 @@ import LoginPage from './components/LoginPage';
 import OwedSummary from './components/OwedSummary';
 import SocialForm from './components/SocialForm';
 import SocialList from './components/SocialList';
-import { useDashboard } from './hooks/useSocials';
+import { SOCIALS_QUERY_KEY, useDashboard } from './hooks/useSocials';
 
 type Route = 'dashboard' | 'debt' | 'login';
 
@@ -58,6 +58,8 @@ const App: React.FC = () => {
 
   const handleLogin = useCallback((token: string) => {
     setAuthToken(token);
+    // drop the 401 from loading socials before sign-in, or the stale-token check below logs straight back out
+    void queryClient.resetQueries({ queryKey: SOCIALS_QUERY_KEY });
     setIsAuthenticated(true);
     setCurrentRoute('dashboard');
     window.history.pushState({}, '', '/');
